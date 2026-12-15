@@ -326,7 +326,8 @@ Ein Versionseintrag hat drei Werte:
   Location       WOHER die Daten kommen: eine URL, eine Datei, ein Kommando
                  oder ein Jenkins-Job
   Path           WIE die Version aus diesen Daten extrahiert wird:
-                 json:, xml:, regex:, regex(n): oder properties:
+                 json:, json-max:, yaml:, yaml-max:, xml:, regex:,
+                 regex(n): oder properties:
 
 "Versionen lesen" (oder "Serverstatus prüfen") lädt die Daten jeder Location
 und wendet den Path an. Die Tabelle zeigt die Version oder "ERROR".
@@ -376,8 +377,8 @@ Bei den Präfixen wird Groß- und Kleinschreibung nicht unterschieden.
   - Ohne "GET:" oder "POST:" wird ein GET-Request gesendet. POST-Requests
     werden ohne Request-Body gesendet.
   - Nur HTTP 2xx wird akzeptiert; jeder andere Status ist ein ERROR.
-  - Beginnt der Path der Version mit "json:", wird der Request mit
-    "Content-Type: application/json" gesendet.
+  - Beginnt der Path der Version mit "json:" oder "json-max:", wird der
+    Request mit "Content-Type: application/json" gesendet.
   - Gehört der Username zu einem Jenkins-Login, ist die Location ein
     Jenkins-Job, siehe 9.2.3.
 
@@ -536,6 +537,9 @@ wird ein Leerzeichen nach dem Doppelpunkt Teil des Ausdrucks.
 Überblick:
 
   json:<JSON-Path>         Wert eines JSON-Dokuments
+  json-max:<JSON-Path>     Höchste Release-Version aller Treffer (JSON)
+  yaml:<YAML-Path>         Wert eines YAML-Dokuments
+  yaml-max:<YAML-Path>     Höchste Release-Version aller Treffer (YAML)
   xml:<XPath>              Text eines XML-Dokuments
   regex:<Regex>            Erster Treffer eines regulären Ausdrucks
   regex(<n>):<Regex>       Gruppe n des ersten Treffers
@@ -662,6 +666,47 @@ wird ein Leerzeichen nach dem Doppelpunkt Teil des Ausdrucks.
   Ein fehlender Key ist ein ERROR.
 
 
+9.3.6 yaml:<YAML-Path>
+
+  Die Daten werden als YAML gelesen (erstes Dokument) und der YAML-Path wird
+  angewendet. Der YAML-Path hat dieselbe Syntax wie der JSON-Path in 9.3.1
+  (Filter, Wildcards, rekursiver Abstieg, Funktionen); die Mapping-Keys sind
+  die Namen. Wie bei json: ist die Version der ERSTE passende Wert.
+
+    yaml:$.apiVersion
+    yaml:$.entries['cssch-cid'][0].version
+
+  Keys mit "-" oder anderen Sonderzeichen brauchen die Klammer-Schreibweise
+  ($.entries['cssch-cid']). Ungültiges YAML ist ein ERROR.
+
+
+9.3.7 json-max:<JSON-Path> und yaml-max:<YAML-Path>
+
+  Wie json: und yaml:, aber die Version ist die HÖCHSTE RELEASE-VERSION
+  ALLER Treffer, z. B. die neueste Chart-Version eines Helm-Repository-Index.
+
+  Release-Versionen sind durch Punkte getrennte Zahlen, optional mit
+  führendem "v" oder angehängtem "-hotfix<n>". Sie werden Teil für Teil als
+  Zahlen verglichen, nicht als Text:
+
+    25.4.10       > 25.4.9           (als Text wäre es umgekehrt)
+    25.3.6-hotfix2 > 25.3.6-hotfix1 > 25.3.6
+    1.2           = 1.2.0
+
+  Ignoriert werden: andere Zusätze (26.2.0-SNAPSHOT, 0.0.0-feature-...,
+  ...-main, ...-release-...), der Platzhalter 0.0.0 und Treffer, die keine
+  einfachen Werte sind. Ist kein Treffer eine Release-Version, ist das ein
+  ERROR.
+
+  Beispiel: Helm-Repository index.yaml mit BasicAuth-Login
+    Location: https://ci-user@helm.example.com/charts/index.yaml
+    Path:     yaml-max:$.entries.*[?(@.name=='cssch-cid')].version
+      -> 26.2.7
+    Alternativen mit demselben Ergebnis:
+      yaml-max:$.entries['cssch-cid'][*].version
+      yaml-max:$..[?(@.name=='cssch-cid')].version
+
+
 9.4 Caching innerhalb einer Versionsprüfung
 
 Mehrere Versionen verwenden oft dieselbe Location (eine JSON-Antwort mit
@@ -670,8 +715,8 @@ Versionsprüfung eines Servers (jeder Server wird getrennt geprüft, auch bei
 "Serverstatus prüfen") gilt:
 
   - Jede Location wird nur einmal geladen. Der Cache-Schlüssel ist der Text
-    der Location (bei Login-Locations zusätzlich, ob der Path "json:" ist,
-    weil das den Request-Header ändert).
+    der Location (bei Login-Locations zusätzlich, ob der Path "json:" oder
+    "json-max:" ist, weil das den Request-Header ändert).
   - Eine fehlgeschlagene Location wird nicht erneut geladen; die weiteren
     Versionen mit dieser Location werden ebenfalls als ERROR angezeigt.
   - Jeder OIDC-Login läuft nur einmal und seine Session wird für alle seine
@@ -708,7 +753,8 @@ Checkliste bei ERROR:
      "ssh user@host cat <pfad>" oder das Kommando in einer SSH-Shell.
   2. Login-Locations: zeigt "Logins prüfen" OK für den Login mit diesem
      Username? Ist der Username URL-kodiert?
-  3. Path: stimmt das Präfix (json:, xml:, regex:, regex(n):, properties:)?
+  3. Path: stimmt das Präfix (json:, json-max:, yaml:, yaml-max:, xml:,
+     regex:, regex(n):, properties:)?
      Steht nach dem Doppelpunkt ein Leerzeichen, das dort nicht hingehört?
   4. JSON-Path: beginnt er mit "$"? Steht ein Index hinter einem Filter
      (siehe 9.3.1)?

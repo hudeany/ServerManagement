@@ -297,7 +297,8 @@ A version entry has three values:
   Location       WHERE the data comes from: a URL, a file, a command or a
                  Jenkins job
   Path           HOW the version is extracted from that data:
-                 json:, xml:, regex:, regex(n): or properties:
+                 json:, json-max:, yaml:, yaml-max:, xml:, regex:, regex(n):
+                 or properties:
 
 "Read versions" (or "Check server status") loads the data of each location
 and applies the path. The table shows the version or "ERROR".
@@ -347,8 +348,8 @@ The prefixes are not case sensitive.
   - Without "GET:" or "POST:" a GET request is sent. POST requests are sent
     without request body.
   - Only HTTP 2xx is accepted; any other status is an ERROR.
-  - If the path of the version starts with "json:", the request is sent with
-    "Content-Type: application/json".
+  - If the path of the version starts with "json:" or "json-max:", the
+    request is sent with "Content-Type: application/json".
   - If the username belongs to a Jenkins login, the location is a Jenkins
     job, see 9.2.3.
 
@@ -500,6 +501,9 @@ the expression.
 Overview:
 
   json:<JSON path>         Value of a JSON document
+  json-max:<JSON path>     Highest release version of all matches (JSON)
+  yaml:<YAML path>         Value of a YAML document
+  yaml-max:<YAML path>     Highest release version of all matches (YAML)
   xml:<XPath>              Text of an XML document
   regex:<regex>            First match of a regular expression
   regex(<n>):<regex>       Group n of the first match
@@ -621,6 +625,46 @@ Overview:
   A missing key is an ERROR.
 
 
+9.3.6 yaml:<YAML path>
+
+  The data is read as YAML (first document) and the YAML path is applied.
+  The YAML path has the same syntax as the JSON path in 9.3.1 (filters,
+  wildcards, recursive descent, functions); mapping keys are the names. As
+  with json:, the version is the FIRST matching value.
+
+    yaml:$.apiVersion
+    yaml:$.entries['cssch-cid'][0].version
+
+  Keys with "-" or other special characters need the bracket notation
+  ($.entries['cssch-cid']). Invalid YAML is an ERROR.
+
+
+9.3.7 json-max:<JSON path> and yaml-max:<YAML path>
+
+  Like json: and yaml:, but the version is the HIGHEST RELEASE VERSION of
+  ALL matches, e.g. the newest chart version of a Helm repository index.
+
+  Release versions are numbers separated by dots, optionally with a leading
+  "v" or a trailing "-hotfix<n>". They are compared part by part as
+  numbers, not as text:
+
+    25.4.10       > 25.4.9           (as text it would be the other way)
+    25.3.6-hotfix2 > 25.3.6-hotfix1 > 25.3.6
+    1.2           = 1.2.0
+
+  Ignored: other qualifiers (26.2.0-SNAPSHOT, 0.0.0-feature-..., ...-main,
+  ...-release-...), the placeholder 0.0.0 and matches that are no simple
+  values. If no match is a release version, it is an ERROR.
+
+  Example: Helm repository index.yaml with a BasicAuth login
+    Location: https://ci-user@helm.example.com/charts/index.yaml
+    Path:     yaml-max:$.entries.*[?(@.name=='cssch-cid')].version
+      -> 26.2.7
+    Alternatives with the same result:
+      yaml-max:$.entries['cssch-cid'][*].version
+      yaml-max:$..[?(@.name=='cssch-cid')].version
+
+
 9.4 Caching within one version check
 
 Several versions often use the same location (one JSON response with many
@@ -628,8 +672,8 @@ versions, one file, one command). Within one version check of a server
 (each server is checked separately, also by "Check server status"):
 
   - Each location is loaded only once. The cache key is the location text
-    (for login locations plus whether the path is "json:", because that
-    changes the request header).
+    (for login locations plus whether the path is "json:" or "json-max:",
+    because that changes the request header).
   - A location that failed is not loaded again; the further versions with
     this location are shown as ERROR as well.
   - Each OIDC login runs only once and its session is used for all its
@@ -665,7 +709,8 @@ Checklist for ERROR:
      <path>" or the command in an SSH shell.
   2. Login locations: does "Check logins" show OK for the login with this
      username? Is the username URL encoded?
-  3. Path: is the prefix right (json:, xml:, regex:, regex(n):, properties:)?
+  3. Path: is the prefix right (json:, json-max:, yaml:, yaml-max:, xml:,
+     regex:, regex(n):, properties:)?
      Is there a space after the colon that should not be there?
   4. JSON path: does it start with "$"? Is there an index after a filter
      (see 9.3.1)?

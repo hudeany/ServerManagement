@@ -51,18 +51,18 @@ public class ServerManagement extends UpdateableConsoleApplication implements Wo
 
 	public static File SERVERS_CONFIGURATION_FILE = new File(System.getProperty("user.home") + File.separator + "." + APPLICATION_NAME + File.separator + "." + APPLICATION_NAME + ".servers.config");
 
-	/** The version is filled in at application start from the version.txt file. */
+	/** The version is filled in at application start from the application_version.txt file. */
 	public static Version VERSION = null;
 
 	/**
-	 * The version build time is filled in at application start from the version.txt
+	 * The version build time is filled in at application start from the application_version.txt
 	 * file
 	 */
 	public static LocalDateTime VERSION_BUILDTIME = null;
 
 	/**
 	 * The versioninfo download url is filled in at application start from the
-	 * version.txt file.
+	 * application_version.txt file.
 	 */
 	public static String VERSIONINFO_DOWNLOAD_URL = null;
 
@@ -79,7 +79,7 @@ public class ServerManagement extends UpdateableConsoleApplication implements Wo
 
 	/**
 	 * Returns the build time for the version output, e.g. " (2026-10-09 21:13:22)".
-	 * The build time is optional in version.txt, so it must not break the help output (NullPointerException before).
+	 * The build time is optional in application_version.txt, so it must not break the help output (NullPointerException before).
 	 */
 	public static String getBuildTimeText() {
 		return VERSION_BUILDTIME == null ? "" : " (" + DateUtilities.formatDate(DateUtilities.YYYY_MM_DD_HHMMSS, VERSION_BUILDTIME) + ")";
@@ -116,7 +116,7 @@ public class ServerManagement extends UpdateableConsoleApplication implements Wo
 				TRUSTED_UPDATE_CA_CERTIFICATES = versionInfoLines.get(3);
 			}
 		} catch (@SuppressWarnings("unused") final Exception e) {
-			// Without the version.txt file we may not go on
+			// Without the application_version.txt file we may not go on
 			System.err.println("Invalid " + VERSION_RESOURCE_FILE);
 			return 1;
 		}
